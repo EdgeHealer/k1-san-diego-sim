@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Two players, one computer</title>
+<!-- Opens the sim twice and races the two copies against each other through a real room. Run test() in the console. -->
+<style>body{margin:0;display:flex;background:#222}iframe{width:50vw;height:100vh;border:0}</style><iframe id="a"></iframe><iframe id="b"></iframe>
+<script>
+const saved = { ...localStorage }, wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms, what) => { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) throw new Error("Timed out: " + what); await wait(50); } };
+const load = async (f, url) => { const e = document.getElementById(f); e.src = url; await new Promise(r => e.onload = r); await until(() => e.contentWindow.__sim, 9000, "sim " + f); const w = e.contentWindow; w.__sim.link.send = () => {}; return w; };
+const drive = (w, pace) => { const ap = new w.Autopilot(w.REFERENCES[w.__sim.set.kart].line, pace, w.REFERENCES[w.__sim.set.kart].gains); w.__sim.input.poll = function (dt) { this.source = "keyboard"; if (w.__sim.driving && dt > 0) { const c = ap.drive(w.__sim.kart, dt); this.steer = c.steer; this.throttle = c.throttle; this.brake = 0; } return this; }; };
+const pick = (w, id, v) => { const e = w.document.getElementById(id); e.value = v; e.dispatchEvent(new w.Event("input")); };
+async function test(laps = 3, bots = 3) {
+  const out = {}; try {
+    const A = await load("a", "../index.html"), $a = i => A.document.getElementById(i); pick(A, "mode", "online"); pick(A, "name", "Host"); pick(A, "raceLaps", laps); pick(A, "bots", bots); $a("mkRoom").click(); await until(() => A.__sim.room && A.__sim.room.status === "Open", 15000, "room open"); const code = A.__sim.room.code;
+    const B = await load("b", "../index.html#join=" + code), $b = i => B.document.getElementById(i); out.prefilled = $b("code").value === code; pick(B, "name", "Guest<b>"); $b("joinRoom").click(); await until(() => A.__sim.room.players.length === 2 && B.__sim.room.players.length === 2, 25000, "guest joins"); out.names = A.__sim.room.players.map(p => p.name).join(); await wait(1500);
+    drive(A, .93); drive(B, .9); $a("go").click(); await until(() => B.__sim.race && A.__sim.race, 4000, "both start"); window.A = A; window.B = B; let worst = 0, n = 0, sum = 0, clock = 0, over = 0; out.grid = A.__sim.race.cars.map(c => c.name).join() === B.__sim.race.cars.map(c => c.name).join();
+    window.watch = setInterval(() => { const ra = A.__sim.race, rb = B.__sim.race; if (!ra || !rb || ra.t < 1 || !B.__sim.me || !A.__sim.driving || !B.__sim.driving) return; const g = ra.cars.find(c => c.id === 1).kart, k = B.__sim.kart, e = Math.hypot(g.x - k.x, g.y - k.y); worst = Math.max(worst, e); sum += e; n++; clock = Math.max(clock, Math.abs(ra.t - rb.t)); }, 100);
+    out.get = () => ({ avgErr: +(sum / n).toFixed(2), worst: +worst.toFixed(2), clock: +clock.toFixed(3), n }); window.out = out; await until(() => A.__sim.race.over && B.__sim.race.over, laps * 45000 + 90000, "race ends"); clearInterval(watch); const fin = w => w.__sim.race.order().map(c => c.name + " " + c.laps + " " + (c.fin == null ? "-" : c.fin.toFixed(2))).join(" | "); out.A = fin(A); out.B = fin(B); out.same = out.A === out.B; out.stats = out.get(); await wait(1500); out.again = !$a("go").disabled && $a("go").textContent;
+    $a("leaveRoom").click(); await wait(2500); out.hostLeft = $b("netMsg").textContent;
+  } catch (e) { out.error = e.message; } localStorage.clear(); Object.assign(localStorage, saved); window.done = true; window.out = out; return out;
+}
+</script>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K1 San Diego practice sim</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<canvas id="view" aria-label="Track view"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div id="timing">
+    <div id="lapno"></div>
+    <div id="now">0.000</div>
+    <div id="delta"></div>
+  </div>
+  <div id="count" hidden></div>
+  <div id="tags"></div>
+  <div id="board"><ol id="order" hidden></ol><dl>
+    <dt>Last</dt><dd id="last">–</dd>
+    <dt>Best</dt><dd id="best">–</dd>
+    <dt id="beatT">To beat</dt><dd id="beat">–</dd>
+    <dt>Reference</dt><dd id="ref">–</dd>
+  </dl></div>
+  <canvas id="map" width="360" height="220"></canvas>
+  <div id="dash">
+    <div class="bar brake"><i id="bBrk"></i></div>
+    <div id="speed"><b id="mph">0</b><span>mph</span></div>
+    <div class="bar thr"><i id="bThr"></i></div>
+    <div id="steerbar"><i id="bSt"></i></div>
+  </div>
+  <div id="toast" role="status"></div>
+  <div id="wrong">Wrong way</div>
+</div>
+
+<main id="menu">
+  <section id="home" class="panel">
+    <h1>K1 San Diego</h1>
+    <p id="intro">Practice laps of the 11-turn Main Street track, driven clockwise.</p>
+    <div class="row"><button id="go" class="primary">Drive</button><button id="restart" hidden>Restart session</button></div>
+    <label>Session <select id="mode"><option value="practice">Open practice</option><option value="race">12-lap session</option><option value="bots">Race against bots</option><option value="online">Race with friends</option><option value="demo">Reference lap demo</option></select></label>
+    <div id="raceOpts" hidden>
+      <div id="netBox" hidden>
+        <label>Your name <input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Driver"></label>
+        <div id="netOut"><div class="row"><button id="mkRoom">Create a room</button></div><label>Room code <span class="join"><input type="text" id="code" maxlength="6" autocomplete="off" spellcheck="false"><button id="joinRoom">Join</button></span></label></div>
+        <div id="netIn" hidden><p id="netState" role="status"></p><ul id="players"></ul><div class="row"><button id="copyLink">Copy invite link</button><button id="leaveRoom">Leave</button></div></div>
+        <p id="netMsg" class="err" role="alert" hidden></p>
+      </div>
+      <div id="hostOpts">
+        <label>Laps <select id="raceLaps"><option>3</option><option>5</option><option>8</option><option>12</option><option>20</option></select></label>
+        <label>Bots <select id="bots"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label>
+        <label>Bot skill <select id="skill"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="match">Match my best lap</option></select></label>
+      </div>
+    </div>
+    <p id="device"></p>
+    <nav><button data-tab="wheel">Wheel and pedals</button><button data-tab="settings">Settings</button><button data-tab="review">Lap review</button><button data-tab="results" id="resTab" hidden>Race results</button></nav>
+    <p class="keys"><kbd>↑ ↓ ← →</kbd> drive <kbd>R</kbd> back on track <kbd>C</kbd> view <kbd>L</kbd> line <kbd>G</kbd> ghost <kbd>H</kbd> hide display <kbd>Esc</kbd> menu</p>
+    <p id="challenge"></p>
+    <p class="note">Unofficial fan project. Not made by or connected with K1 Speed.</p>
+  </section>
+
+  <section id="wheel" class="panel side" hidden>
+    <h2>Wheel and pedals</h2>
+    <div id="wizard"></div>
+    <div id="live" hidden><h3>Live input</h3>
+      <div class="meter"><span>Steering</span><div class="track mid"><i id="lSt"></i></div><b id="lStN"></b></div>
+      <div class="meter"><span>Throttle</span><div class="track"><i id="lTh"></i></div><b id="lThN"></b></div>
+      <div class="meter"><span>Brake</span><div class="track"><i id="lBr"></i></div><b id="lBrN"></b></div>
+    </div>
+    <h3>Force feedback</h3>
+    <p id="ffbState"></p>
+    <label class="range">Strength <input type="range" id="ffb" min="0" max="100"><output></output></label>
+    <label class="range">Damping <input type="range" id="ffbDamp" min="0" max="100"><output></output></label>
+    <label class="range">Bumps in turns <input type="range" id="ffbBump" min="0" max="100"><output></output></label>
+    <label class="check"><input type="checkbox" id="ffbInv"> Reverse force direction</label>
+    <button id="ffbTest">Detect force direction</button>
+    <p id="ffbMsg" class="note"></p>
+  </section>
+
+  <section id="settings" class="panel side" hidden>
+    <h2>Settings</h2>
+    <h3>Practice</h3>
+    <label>Drill one corner <select id="drill"><option value="0">Off, full laps</option></select></label>
+    <label class="check"><input type="checkbox" id="line"> Racing line: green full gas, yellow part gas, red let go</label>
+    <label>Ghost kart <select id="ghost"><option value="best">My best lap</option><option value="beat">Time to beat</option><option value="ref">Reference lap</option><option value="off">Off</option></select></label>
+    <h3>Kart</h3>
+    <label>Kart speed <select id="kart"><option value="standard">Standard (24 mph)</option><option value="fast">Fast (29 mph)</option></select></label>
+    <label class="range">Driver weight <input type="range" id="weight" min="90" max="300" step="5" data-u=" lb"><output></output></label>
+    <label class="range">Track grip <input type="range" id="grip" min="80" max="115" data-u="%"><output></output></label>
+    <p class="note">If your real laps are slower than your sim laps, lower the grip until they match.</p>
+    <h3>View</h3>
+    <label class="range">Field of view <input type="range" id="fov" min="35" max="85" data-u="°"><output></output></label>
+    <label class="range">Seat height <input type="range" id="eye" min="70" max="105" data-u=" cm"><output></output></label>
+    <label class="range">Head movement <input type="range" id="head" min="0" max="100" data-u="%"><output></output></label>
+    <label class="range">Render scale <input type="range" id="scale" min="50" max="100" step="10" data-u="%"><output></output></label>
+    <label class="range">Volume <input type="range" id="vol" min="0" max="100" data-u="%"><output></output></label>
+    <button id="clear">Clear my best lap</button>
+  </section>
+
+  <section id="review" class="panel side wide" hidden>
+    <h2>Lap review</h2>
+    <p id="revHead"></p>
+    <div class="scroll"><table id="revTable"></table></div>
+    <h3>Laps this session</h3>
+    <ol id="lapList"></ol>
+  </section>
+
+  <section id="results" class="panel side wide" hidden>
+    <h2 id="resHead">Race results</h2>
+    <div class="scroll"><table id="resTable"></table></div>
+    <p id="resNote" class="note"></p>
+  </section>
+</main>
+<div id="fatal" hidden></div>
+
+<script src="js/track.js"></script>
+<script src="js/raceline.js"></script>
+<script src="js/reference.js"></script>
+<script src="js/challenge.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/autopilot.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/race.js"></script>
+<script src="js/online.js"></script>
+  <script src="js/venue.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

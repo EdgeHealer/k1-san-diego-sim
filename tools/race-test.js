@@ -1,0 +1,15 @@
+// Whole races with no browser: node tools/race-test.js   Exits with an error if any check fails.
+const fs=require('fs'),path=require('path'),J=path.join(__dirname,'..','js');globalThis.window=globalThis;
+for(const f of["track.js","raceline.js","reference.js","physics.js","autopilot.js","race.js"])(0,eval)(fs.readFileSync(path.join(J,f),'utf8'));
+const{Kart,Walls,Progress,KARTS}=KartPhysics,{Race,Field,NAMES,touch}=Racing,walls=new Walls([TRACK.outer,TRACK.inner]),prog=new Progress(TRACK.center);let bad=0;const ok=(n,v,a,b)=>{const g=v>=a&&v<=b;if(!g)bad++;console.log(g?'pass':'FAIL',n,typeof v==='number'?+v.toFixed(3):v,'(want '+a+' to '+b+')')};
+function race(kn,skill,n,laps,seed,flip){const ref=REFERENCES[kn],r=new Race({laps,track:TRACK,prog,walls,field:new Field(ref.line,walls),ref,seed}),P=Race.paces(skill,n);if(flip)P.reverse();P.forEach((p,i)=>r.addBot(i,'b'+i,NAMES[i],p,KARTS[kn]));let pass=0,prev=null,deep=0,t0=Date.now(),spin=0;
+ while(!r.over&&r.t<laps*40+60){r.step(.001);if(r.n%200===0){const o=r.order().map(c=>c.id).join();if(prev&&o!==prev&&r.t>3)pass++;prev=o;for(const c of r.cars){if(Math.abs(Math.sin(c.kart.yaw-prog.find(c.kart.x,c.kart.y,c.hint).heading))>.95&&c.fin==null)spin++;for(const d of r.cars)if(c!==d)deep=Math.max(deep,1.36-Math.hypot(c.kart.x-d.kart.x,c.kart.y-d.kart.y))}}}
+ const O=r.order();return{r,O,pass,deep,spin,ms:(Date.now()-t0)/r.t,fin:r.cars.filter(c=>c.fin!=null).length,wall:r.cars.reduce((s,c)=>s+c.kart.hits,0),taps:r.cars.reduce((s,c)=>s+c.kart.taps,0),freed:r.cars.reduce((s,c)=>s+(c.freed||0),0)}}
+if(require.main===module){
+ const mk=(x,y,yaw,v)=>{const k=new Kart();k.reset(x,y,yaw);k.vx=k.speed=v;return{kart:k}},a=mk(0,0,0,6),b=mk(1.9,0,0,2);for(let i=0;i<200;i++){for(const c of[a,b]){c.kart.x+=c.kart.vx*.001}touch(a,b)}
+ ok('rear-end hit: momentum kept, m/s',a.kart.vx+b.kart.vx,7.999,8.001);ok('front kart is pushed on, m/s',b.kart.vx,4,5);ok('karts do not overlap, m',b.kart.x-a.kart.x,1.99,9);
+ const c=mk(0,0,0,5),d={remote:true,kart:{x:1.9,y:.3,yaw:0,vx:0,vy:0,r:0}};for(let i=0;i<300;i++){c.kart.x+=c.kart.vx*.001;touch(c,d)}ok("a friend's kart is never moved here, m",d.kart.x,1.9,1.9);ok('mine slows when it hits a friend, m/s',c.kart.vx,-1,3);
+ for(const[kn,sk,n,laps,seed,flip]of[['standard','easy',7,5,1,0],['standard','medium',7,6,2,0],['standard','hard',9,8,3,0],['standard','hard',7,8,4,1],['fast','medium',7,6,5,1],['fast','hard',9,8,6,1]]){const x=race(kn,sk,n,laps,seed,flip),B=x.r.cars.map(c=>c.best).filter(Boolean),tag=kn+' '+sk+' x'+n+(flip?' slowest first':'');console.log(' ',tag,'best laps',Math.min(...B).toFixed(2)+'-'+Math.max(...B).toFixed(2),'place changes',x.pass,'taps',x.taps,'wall',x.wall,'freed',x.freed,'sideways',x.spin,'cpu ms per s',x.ms.toFixed(1));console.log('   ',x.O.map(c=>c.name+' '+c.laps+'L '+(c.fin||0).toFixed(1)).join(', '));
+  ok(tag+': all finish',x.fin,n,n);ok(tag+': stuck karts',x.freed,0,1);ok(tag+': overlap, m',x.deep,-9,.25);ok(tag+': wall hits per kart per lap',x.wall/n/laps,0,.25);if(flip)ok(tag+': overtakes happen',x.pass,3,999)}
+ console.log(bad?bad+' FAILED':'all passed');process.exit(bad?1:0)}
+module.exports={race};
